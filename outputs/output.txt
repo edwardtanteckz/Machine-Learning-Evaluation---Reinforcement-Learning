@@ -1,0 +1,606 @@
+============================================================
+Initialization...
+============================================================
+
+Device: NVIDIA GeForce RTX 4060 Ti
+Model Configuration:
+ {'DEVICE': 'cuda', 'SEEDS': [42, 123, 7, 2024, 999], 'CARTPOLE_CLAMPS': [[-2.4, 2.4], [-3.0, 3.0], [-0.2, 0.2], [-3.5, 3.5]], 'DYNAMIC_PROGRAMMING': {'gamma': 0.99, 'theta': '1e-8'}, 'CARTPOLE_BINS': {'coarse': [1, 1, 6, 12], 'medium': [3, 3, 6, 12], 'fine': [3, 3, 8, 12], 'finest': [5, 7, 12, 12]}, 'SARSA_HYPERPARAMS': {'alpha_init': 0.5, 'alpha_min': 0.1, 'alpha_decay': 'linear', 'epsilon_init': 1.0, 'epsilon_min': 0.01, 'epsilon_decay': 10000, 'gamma': 0.99, 'n_episodes': 50000, 'max_steps': 500}, 'QLEARNING_HYPERPARAMS': {'alpha_init': 0.5, 'alpha_min': 0.1, 'alpha_decay': 'linear', 'epsilon_init': 1.0, 'epsilon_min': 0.01, 'epsilon_decay': 10000, 'gamma': 0.99, 'n_episodes': 50000, 'max_steps': 500, 'double': False}}
+
+============================================================
+Exploratory Data Analysis...
+============================================================
+
+BLACKJACK-v1  MDP STRUCTURE
+    Observation space  : Tuple(Discrete(32), Discrete(11), Discrete(2))
+                         (Player Sum, Dealer Card, Usable Ace)
+    State Space        : Discrete - 360 (Player Sum [4:21], Dealer Card [1:10], Usable Ace [True/False])
+    Sample observation : (15, 2, False)
+
+    Action Space       : Discrete(2) (0 = Stick, 1 = Hit)
+    Reward Structure   : +1 for Winning, +1.5 for Natural Blackjack, -1 for Losing, 0 for Draw
+    Stochasticity      : Yes - Dealer's hidden card and player's card draws are random
+    Episode Type       : Episodic (ends when player sticks OR busts)
+    
+CARTPOLE-v1  MDP STRUCTURE
+    Observation space  : Box([-4.8000002e+00 -3.4028235e+38 -4.1887903e-01 -3.4028235e+38], [4.8000002e+00 3.4028235e+38 4.1887903e-01 3.4028235e+38], (4,), float32)
+                         (Cart Position, Cart Velocity, Pole Angle, Pole Angular Velocity)
+    State Space        : Continuous - R^4 (Requires discretization for tabular methods)
+    Sample observation : [ 0.0273956  -0.00611216  0.03585979  0.0197368 ]
+
+    Action Space       : Discrete(2) (0 = Push Left, 1 = Push Right)
+    Reward Structure   : +1 per step survived
+    Stochasticity      : No - Deterministic dynamics given current state and action
+    Episode Type       : Episodic (max 500 steps = solved OR episode ends if |pole| > 12° OR |pos| > 2.4)
+    
+    Feature ranges:
+        Cart Position       : [-4.80, 4.80] clamped to [-2.4, 2.4] -- 3 to 5 bins
+        Cart Velocity       : [-3.403e+38, 3.403e+38] clamped to [-3.0, 3.0] -- 3 to 7 bins
+        Pole Angle          : [-0.42, 0.42] clamped to [-0.2, 0.2] -- 6 to 12 bins
+        Pole Angular Vel.   : [-3.403e+38, 3.403e+38] clamped to [-3.5, 3.5] -- 6 to 12 bins
+    
+============================================================
+Hyperparameter Tuning...
+============================================================
+
+Searching hyperparameters for Blackjack - VI...
+
+  [Stage 1] VI/Blackjack  N=24  pilot=100 eps
+    [01/24] gamma=0.955  theta=4.3e-08  → -1.1886
+    [02/24] gamma=0.972  theta=1.53e-06  → -1.1872
+    [03/24] gamma=0.819  theta=7.14e-05  → -1.1999
+    [04/24] gamma=0.952  theta=5.2e-06  → -1.1888
+    [05/24] gamma=0.826  theta=5.04e-08  → -1.1993
+    [06/24] gamma=0.874  theta=3.64e-05  → -1.1953
+    [07/24] gamma=0.929  theta=8.64e-06  → -1.1908
+    [08/24] gamma=0.889  theta=2.31e-09  → -1.1941
+    [09/24] gamma=0.911  theta=2.41e-10  → -1.1923
+    [10/24] gamma=0.965  theta=6.17e-07  → -1.1877
+    [11/24] gamma=0.952  theta=1.34e-08  → -1.1889
+    [12/24] gamma=0.994  theta=2.28e-05  → -1.1853
+    [13/24] gamma=0.956  theta=1.47e-09  → -1.1885
+    [14/24] gamma=0.893  theta=1.83e-10  → -1.1938
+    [15/24] gamma=0.831  theta=1.25e-06  → -1.1989
+    [16/24] gamma=0.949  theta=6.38e-05  → -1.1891
+    [17/24] gamma=0.865  theta=1.67e-08  → -1.1961
+    [18/24] gamma=0.894  theta=1.37e-09  → -1.1937
+    [19/24] gamma=0.826  theta=7.15e-08  → -1.1993
+    [20/24] gamma=0.845  theta=1.04e-06  → -1.1977
+    [21/24] gamma=0.887  theta=9.91e-06  → -1.1943
+    [22/24] gamma=0.94  theta=7.49e-09  → -1.1899
+    [23/24] gamma=0.966  theta=6.74e-06  → -1.1876
+    [24/24] gamma=0.877  theta=5.37e-09  → -1.1951
+
+  [Stage 2] top-8 → budget=200
+    [01/8] gamma=0.994  theta=2.28e-05  → -1.1853
+    [02/8] gamma=0.972  theta=1.53e-06  → -1.1872
+    [03/8] gamma=0.966  theta=6.74e-06  → -1.1876
+    [04/8] gamma=0.965  theta=6.17e-07  → -1.1877
+    [05/8] gamma=0.956  theta=1.47e-09  → -1.1885
+    [06/8] gamma=0.955  theta=4.3e-08  → -1.1886
+    [07/8] gamma=0.952  theta=5.2e-06  → -1.1888
+    [08/8] gamma=0.952  theta=1.34e-08  → -1.1889
+
+  [Stage 3] local refinement  champion: gamma=0.994  theta=2.28e-05
+    [01/8] gamma=0.974  theta=2.28e-06  → -1.1870
+    [02/8] gamma=0.974  theta=2.28e-05  → -1.1870
+    [03/8] gamma=0.974  theta=0.000228  → -1.1870
+    [04/8] gamma=0.994  theta=2.28e-06  → -1.1853
+    [05/8] gamma=0.994  theta=2.28e-05  → -1.1853
+    [06/8] gamma=0.994  theta=0.000228  → -1.1853
+    [07/8] gamma=1  theta=2.28e-06  → -1.1848
+    [08/8] gamma=1  theta=2.28e-05  → -1.1848
+    [09/8] gamma=1  theta=0.000228  → -1.1848
+
+  ✓ Winner: gamma=1  theta=2.28e-06  score=-1.1848
+
+Searching hyperparameters for Blackjack - PI...
+
+  [Stage 1] PI/Blackjack  N=24  pilot=100 eps
+    [01/24] gamma=0.955  theta=4.3e-08  → -1.1886
+    [02/24] gamma=0.972  theta=1.53e-06  → -1.1872
+    [03/24] gamma=0.819  theta=7.14e-05  → -1.1999
+    [04/24] gamma=0.952  theta=5.2e-06  → -1.1888
+    [05/24] gamma=0.826  theta=5.04e-08  → -1.1993
+    [06/24] gamma=0.874  theta=3.64e-05  → -1.1953
+    [07/24] gamma=0.929  theta=8.64e-06  → -1.1908
+    [08/24] gamma=0.889  theta=2.31e-09  → -1.1941
+    [09/24] gamma=0.911  theta=2.41e-10  → -1.1923
+    [10/24] gamma=0.965  theta=6.17e-07  → -1.1877
+    [11/24] gamma=0.952  theta=1.34e-08  → -1.1889
+    [12/24] gamma=0.994  theta=2.28e-05  → -1.1853
+    [13/24] gamma=0.956  theta=1.47e-09  → -1.1885
+    [14/24] gamma=0.893  theta=1.83e-10  → -1.1938
+    [15/24] gamma=0.831  theta=1.25e-06  → -1.1989
+    [16/24] gamma=0.949  theta=6.38e-05  → -1.1891
+    [17/24] gamma=0.865  theta=1.67e-08  → -1.1961
+    [18/24] gamma=0.894  theta=1.37e-09  → -1.1937
+    [19/24] gamma=0.826  theta=7.15e-08  → -1.1993
+    [20/24] gamma=0.845  theta=1.04e-06  → -1.1977
+    [21/24] gamma=0.887  theta=9.91e-06  → -1.1943
+    [22/24] gamma=0.94  theta=7.49e-09  → -1.1899
+    [23/24] gamma=0.966  theta=6.74e-06  → -1.1876
+    [24/24] gamma=0.877  theta=5.37e-09  → -1.1951
+
+  [Stage 2] top-8 → budget=200
+    [01/8] gamma=0.994  theta=2.28e-05  → -1.1853
+    [02/8] gamma=0.972  theta=1.53e-06  → -1.1872
+    [03/8] gamma=0.966  theta=6.74e-06  → -1.1876
+    [04/8] gamma=0.965  theta=6.17e-07  → -1.1877
+    [05/8] gamma=0.956  theta=1.47e-09  → -1.1885
+    [06/8] gamma=0.955  theta=4.3e-08  → -1.1886
+    [07/8] gamma=0.952  theta=5.2e-06  → -1.1888
+    [08/8] gamma=0.952  theta=1.34e-08  → -1.1889
+
+  [Stage 3] local refinement  champion: gamma=0.994  theta=2.28e-05
+    [01/8] gamma=0.974  theta=2.28e-06  → -1.1870
+    [02/8] gamma=0.974  theta=2.28e-05  → -1.1870
+    [03/8] gamma=0.974  theta=0.000228  → -1.1870
+    [04/8] gamma=0.994  theta=2.28e-06  → -1.1853
+    [05/8] gamma=0.994  theta=2.28e-05  → -1.1853
+    [06/8] gamma=0.994  theta=0.000228  → -1.1853
+    [07/8] gamma=1  theta=2.28e-06  → -1.1848
+    [08/8] gamma=1  theta=2.28e-05  → -1.1848
+    [09/8] gamma=1  theta=0.000228  → -1.1848
+
+  ✓ Winner: gamma=1  theta=0.000228  score=-1.1848
+
+Searching hyperparameters for Blackjack - SARSA...
+
+  [Stage 1] SARSA/Blackjack  N=24  pilot=200 eps
+    [01/24] alpha_init=0.353  epsilon_min=0.01  epsilon_decay=11959  gamma=0.969  → -0.5250
+    [02/24] alpha_init=0.0154  epsilon_min=0.01  epsilon_decay=21747  gamma=0.975  → 0.0250
+    [03/24] alpha_init=0.373  epsilon_min=0.01  epsilon_decay=21314  gamma=0.937  → -0.4250
+    [04/24] alpha_init=0.714  epsilon_min=0.01  epsilon_decay=12358  gamma=0.981  → -0.2250
+    [05/24] alpha_init=0.0771  epsilon_min=0.01  epsilon_decay=4119  gamma=0.906  → -0.4000
+    [06/24] alpha_init=0.452  epsilon_min=0.01  epsilon_decay=14755  gamma=0.975  → -0.3500
+    [07/24] alpha_init=0.0512  epsilon_min=0.01  epsilon_decay=12250  gamma=0.977  → -0.3500
+    [08/24] alpha_init=0.0245  epsilon_min=0.01  epsilon_decay=22541  gamma=0.904  → -0.3750
+    [09/24] alpha_init=0.0204  epsilon_min=0.01  epsilon_decay=23218  gamma=0.996  → 0.0750
+    [10/24] alpha_init=0.0448  epsilon_min=0.01  epsilon_decay=19129  gamma=0.946  → -0.4250
+    [11/24] alpha_init=0.0239  epsilon_min=0.01  epsilon_decay=17788  gamma=0.922  → 0.0750
+    [12/24] alpha_init=0.219  epsilon_min=0.01  epsilon_decay=12941  gamma=0.982  → -0.4500
+    [13/24] alpha_init=0.251  epsilon_min=0.01  epsilon_decay=19660  gamma=0.98  → -0.3500
+    [14/24] alpha_init=0.0596  epsilon_min=0.01  epsilon_decay=21141  gamma=0.968  → -0.2000
+    [15/24] alpha_init=0.019  epsilon_min=0.01  epsilon_decay=20512  gamma=0.978  → -0.4500
+    [16/24] alpha_init=0.214  epsilon_min=0.01  epsilon_decay=2169  gamma=0.977  → -0.6250
+    [17/24] alpha_init=0.0828  epsilon_min=0.01  epsilon_decay=2857  gamma=0.911  → -0.4250
+    [18/24] alpha_init=0.217  epsilon_min=0.01  epsilon_decay=5215  gamma=0.956  → -0.2500
+    [19/24] alpha_init=0.339  epsilon_min=0.01  epsilon_decay=15003  gamma=0.955  → -0.6000
+    [20/24] alpha_init=0.0405  epsilon_min=0.01  epsilon_decay=14732  gamma=0.943  → -0.2250
+    [21/24] alpha_init=0.0269  epsilon_min=0.01  epsilon_decay=24831  gamma=0.923  → -0.2500
+    [22/24] alpha_init=0.0131  epsilon_min=0.01  epsilon_decay=21628  gamma=0.929  → -0.3500
+    [23/24] alpha_init=0.211  epsilon_min=0.01  epsilon_decay=13615  gamma=0.966  → -0.5500
+    [24/24] alpha_init=0.065  epsilon_min=0.01  epsilon_decay=20029  gamma=0.917  → -0.3250
+
+  [Stage 2] top-8 → budget=500
+    [01/8] alpha_init=0.0204  epsilon_min=0.01  epsilon_decay=23218  gamma=0.996  → -0.3100
+    [02/8] alpha_init=0.0239  epsilon_min=0.01  epsilon_decay=17788  gamma=0.922  → -0.3400
+    [03/8] alpha_init=0.0154  epsilon_min=0.01  epsilon_decay=21747  gamma=0.975  → -0.3200
+    [04/8] alpha_init=0.0596  epsilon_min=0.01  epsilon_decay=21141  gamma=0.968  → -0.5100
+    [05/8] alpha_init=0.714  epsilon_min=0.01  epsilon_decay=12358  gamma=0.981  → -0.2800
+    [06/8] alpha_init=0.0405  epsilon_min=0.01  epsilon_decay=14732  gamma=0.943  → -0.3900
+    [07/8] alpha_init=0.217  epsilon_min=0.01  epsilon_decay=5215  gamma=0.956  → -0.3100
+    [08/8] alpha_init=0.0269  epsilon_min=0.01  epsilon_decay=24831  gamma=0.923  → -0.4100
+
+  [Stage 3] local refinement  champion: alpha_init=0.714  epsilon_min=0.01  epsilon_decay=12358  gamma=0.981
+    [01/8] alpha_init=0.357  epsilon_min=0.01  epsilon_decay=9268  gamma=0.981  → -0.3700
+    [02/8] alpha_init=0.357  epsilon_min=0.01  epsilon_decay=12358  gamma=0.981  → -0.4100
+    [03/8] alpha_init=0.357  epsilon_min=0.01  epsilon_decay=15447  gamma=0.981  → -0.5800
+    [04/8] alpha_init=0.714  epsilon_min=0.01  epsilon_decay=9268  gamma=0.981  → -0.5500
+    [05/8] alpha_init=0.714  epsilon_min=0.01  epsilon_decay=12358  gamma=0.981  → -0.3500
+    [06/8] alpha_init=0.714  epsilon_min=0.01  epsilon_decay=15447  gamma=0.981  → -0.4100
+    [07/8] alpha_init=1  epsilon_min=0.01  epsilon_decay=9268  gamma=0.981  → -0.3200
+    [08/8] alpha_init=1  epsilon_min=0.01  epsilon_decay=12358  gamma=0.981  → -0.3900
+    [09/8] alpha_init=1  epsilon_min=0.01  epsilon_decay=15447  gamma=0.981  → -0.2900
+
+  ✓ Winner: alpha_init=1  epsilon_min=0.01  epsilon_decay=15447  gamma=0.981  score=-0.2900
+
+Searching hyperparameters for Blackjack - Q-Learning...
+
+  [Stage 1] Q-Learning/Blackjack  N=24  pilot=200 eps
+    [01/24] alpha_init=0.353  epsilon_min=0.01  epsilon_decay=11959  gamma=0.969  double=False  → -0.4500
+    [02/24] alpha_init=0.0154  epsilon_min=0.01  epsilon_decay=21747  gamma=0.975  double=False  → -0.2500
+    [03/24] alpha_init=0.373  epsilon_min=0.01  epsilon_decay=21314  gamma=0.937  double=False  → -0.3750
+    [04/24] alpha_init=0.714  epsilon_min=0.01  epsilon_decay=12358  gamma=0.981  double=False  → -0.4500
+    [05/24] alpha_init=0.0771  epsilon_min=0.01  epsilon_decay=4119  gamma=0.906  double=False  → -0.4000
+    [06/24] alpha_init=0.452  epsilon_min=0.01  epsilon_decay=14755  gamma=0.975  double=False  → -0.5500
+    [07/24] alpha_init=0.0512  epsilon_min=0.01  epsilon_decay=12250  gamma=0.977  double=False  → -0.3750
+    [08/24] alpha_init=0.0245  epsilon_min=0.01  epsilon_decay=22541  gamma=0.904  double=False  → -0.5750
+    [09/24] alpha_init=0.0204  epsilon_min=0.01  epsilon_decay=23218  gamma=0.996  double=False  → -0.2250
+    [10/24] alpha_init=0.0448  epsilon_min=0.01  epsilon_decay=19129  gamma=0.946  double=False  → -0.3750
+    [11/24] alpha_init=0.0239  epsilon_min=0.01  epsilon_decay=17788  gamma=0.922  double=False  → -0.4500
+    [12/24] alpha_init=0.219  epsilon_min=0.01  epsilon_decay=12941  gamma=0.982  double=False  → -0.3500
+    [13/24] alpha_init=0.251  epsilon_min=0.01  epsilon_decay=19660  gamma=0.98  double=False  → -0.2250
+    [14/24] alpha_init=0.0596  epsilon_min=0.01  epsilon_decay=21141  gamma=0.968  double=False  → -0.2250
+    [15/24] alpha_init=0.019  epsilon_min=0.01  epsilon_decay=20512  gamma=0.978  double=False  → -0.2750
+    [16/24] alpha_init=0.214  epsilon_min=0.01  epsilon_decay=2169  gamma=0.977  double=False  → -0.2250
+    [17/24] alpha_init=0.0828  epsilon_min=0.01  epsilon_decay=2857  gamma=0.911  double=False  → -0.4000
+    [18/24] alpha_init=0.217  epsilon_min=0.01  epsilon_decay=5215  gamma=0.956  double=False  → -0.6500
+    [19/24] alpha_init=0.339  epsilon_min=0.01  epsilon_decay=15003  gamma=0.955  double=False  → -0.5750
+    [20/24] alpha_init=0.0405  epsilon_min=0.01  epsilon_decay=14732  gamma=0.943  double=False  → -0.5250
+    [21/24] alpha_init=0.0269  epsilon_min=0.01  epsilon_decay=24831  gamma=0.923  double=False  → -0.3750
+    [22/24] alpha_init=0.0131  epsilon_min=0.01  epsilon_decay=21628  gamma=0.929  double=False  → -0.3500
+    [23/24] alpha_init=0.211  epsilon_min=0.01  epsilon_decay=13615  gamma=0.966  double=False  → -0.3000
+    [24/24] alpha_init=0.065  epsilon_min=0.01  epsilon_decay=20029  gamma=0.917  double=False  → -0.3250
+
+  [Stage 2] top-8 → budget=500
+    [01/8] alpha_init=0.0204  epsilon_min=0.01  epsilon_decay=23218  gamma=0.996  double=False  → -0.3600
+    [02/8] alpha_init=0.251  epsilon_min=0.01  epsilon_decay=19660  gamma=0.98  double=False  → -0.3500
+    [03/8] alpha_init=0.0596  epsilon_min=0.01  epsilon_decay=21141  gamma=0.968  double=False  → -0.4100
+    [04/8] alpha_init=0.214  epsilon_min=0.01  epsilon_decay=2169  gamma=0.977  double=False  → -0.1600
+    [05/8] alpha_init=0.0154  epsilon_min=0.01  epsilon_decay=21747  gamma=0.975  double=False  → -0.3900
+    [06/8] alpha_init=0.019  epsilon_min=0.01  epsilon_decay=20512  gamma=0.978  double=False  → -0.3100
+    [07/8] alpha_init=0.211  epsilon_min=0.01  epsilon_decay=13615  gamma=0.966  double=False  → -0.2800
+    [08/8] alpha_init=0.065  epsilon_min=0.01  epsilon_decay=20029  gamma=0.917  double=False  → -0.2800
+
+  [Stage 3] local refinement  champion: alpha_init=0.214  epsilon_min=0.01  epsilon_decay=2169  gamma=0.977  double=False
+    [01/8] alpha_init=0.107  epsilon_min=0.01  epsilon_decay=1626  gamma=0.977  double=False  → -0.2800
+    [02/8] alpha_init=0.107  epsilon_min=0.01  epsilon_decay=2169  gamma=0.977  double=False  → -0.2900
+    [03/8] alpha_init=0.107  epsilon_min=0.01  epsilon_decay=2711  gamma=0.977  double=False  → -0.3300
+    [04/8] alpha_init=0.214  epsilon_min=0.01  epsilon_decay=1626  gamma=0.977  double=False  → -0.2900
+    [05/8] alpha_init=0.214  epsilon_min=0.01  epsilon_decay=2169  gamma=0.977  double=False  → -0.4200
+    [06/8] alpha_init=0.214  epsilon_min=0.01  epsilon_decay=2711  gamma=0.977  double=False  → -0.3800
+    [07/8] alpha_init=0.427  epsilon_min=0.01  epsilon_decay=1626  gamma=0.977  double=False  → -0.2700
+    [08/8] alpha_init=0.427  epsilon_min=0.01  epsilon_decay=2169  gamma=0.977  double=False  → -0.4400
+    [09/8] alpha_init=0.427  epsilon_min=0.01  epsilon_decay=2711  gamma=0.977  double=False  → -0.3200
+
+  ✓ Winner: alpha_init=0.427  epsilon_min=0.01  epsilon_decay=1626  gamma=0.977  double=False  score=-0.2700
+
+Searching hyperparameters for CartPole - VI...
+
+  [Stage 1] VI/CartPole  N=16  pilot=150 eps
+    [01/16] gamma=0.955  theta=4.3e-08  bins_preset=medium  → 0.5300
+    [02/16] gamma=0.939  theta=3.67e-10  bins_preset=finest  → -1.2679
+    [03/16] gamma=0.995  theta=3.69e-06  bins_preset=fine  → 18.9461
+    [04/16] gamma=0.826  theta=5.04e-08  bins_preset=finest  → -1.6785
+    [05/16] gamma=0.874  theta=3.64e-05  bins_preset=finest  → -1.6239
+    [06/16] gamma=0.964  theta=4.58e-08  bins_preset=fine  → 1.9786
+    [07/16] gamma=0.845  theta=2.13e-07  bins_preset=finest  → -1.7082
+    [08/16] gamma=0.965  theta=6.17e-07  bins_preset=coarse  → 17.6950
+    [09/16] gamma=0.952  theta=1.34e-08  bins_preset=coarse  → 11.7585
+    [10/16] gamma=0.979  theta=4.68e-06  bins_preset=finest  → -0.0764
+    [11/16] gamma=0.839  theta=6.31e-08  bins_preset=medium  → -1.1464
+    [12/16] gamma=0.831  theta=1.25e-06  bins_preset=coarse  → 1.5316
+    [13/16] gamma=0.949  theta=6.38e-05  bins_preset=medium  → 0.8686
+    [14/16] gamma=0.874  theta=6.57e-08  bins_preset=medium  → -0.8812
+    [15/16] gamma=0.838  theta=6.02e-10  bins_preset=fine  → -1.2708
+    [16/16] gamma=0.845  theta=1.04e-06  bins_preset=medium  → -1.2406
+
+  [Stage 2] top-6 → budget=300
+    [01/6] gamma=0.995  theta=3.69e-06  bins_preset=fine  → 30.5904
+    [02/6] gamma=0.965  theta=6.17e-07  bins_preset=coarse  → 17.2931
+    [03/6] gamma=0.952  theta=1.34e-08  bins_preset=coarse  → 12.3318
+    [04/6] gamma=0.964  theta=4.58e-08  bins_preset=fine  → 2.1550
+    [05/6] gamma=0.831  theta=1.25e-06  bins_preset=coarse  → 1.9421
+    [06/6] gamma=0.949  theta=6.38e-05  bins_preset=medium  → 1.0799
+
+  [Stage 3] local refinement  champion: gamma=0.995  theta=3.69e-06  bins_preset=fine
+    [01/6] gamma=0.975  theta=3.69e-07  bins_preset=fine  → 3.5382
+    [02/6] gamma=0.975  theta=3.69e-06  bins_preset=fine  → 3.7244
+    [03/6] gamma=0.975  theta=3.69e-05  bins_preset=fine  → 3.3997
+    [04/6] gamma=0.995  theta=3.69e-07  bins_preset=fine  → 24.7642
+    [05/6] gamma=0.995  theta=3.69e-06  bins_preset=fine  → 24.3103
+    [06/6] gamma=0.995  theta=3.69e-05  bins_preset=fine  → 24.0661
+    [07/6] gamma=1  theta=3.69e-07  bins_preset=fine  → 247.5694
+    [08/6] gamma=1  theta=3.69e-06  bins_preset=fine  → 218.2076
+    [09/6] gamma=1  theta=3.69e-05  bins_preset=fine  → 243.3737
+
+  ✓ Winner: gamma=1  theta=3.69e-07  bins_preset=fine  score=247.5694
+
+Searching hyperparameters for CartPole - PI...
+
+  [Stage 1] PI/CartPole  N=16  pilot=150 eps
+    [01/16] gamma=0.955  theta=4.3e-08  bins_preset=medium  → 0.6990
+    [02/16] gamma=0.939  theta=3.67e-10  bins_preset=finest  → -1.3254
+    [03/16] gamma=0.995  theta=3.69e-06  bins_preset=fine  → 22.2053
+    [04/16] gamma=0.826  theta=5.04e-08  bins_preset=finest  → -1.7270
+    [05/16] gamma=0.874  theta=3.64e-05  bins_preset=finest  → -1.6278
+    [06/16] gamma=0.964  theta=4.58e-08  bins_preset=fine  → 1.3889
+    [07/16] gamma=0.845  theta=2.13e-07  bins_preset=finest  → -1.7295
+    [08/16] gamma=0.965  theta=6.17e-07  bins_preset=coarse  → 17.6950
+    [09/16] gamma=0.952  theta=1.34e-08  bins_preset=coarse  → 10.8987
+    [10/16] gamma=0.979  theta=4.68e-06  bins_preset=finest  → 0.7096
+    [11/16] gamma=0.839  theta=6.31e-08  bins_preset=medium  → -1.2614
+    [12/16] gamma=0.831  theta=1.25e-06  bins_preset=coarse  → 1.9421
+    [13/16] gamma=0.949  theta=6.38e-05  bins_preset=medium  → 0.5156
+    [14/16] gamma=0.874  theta=6.57e-08  bins_preset=medium  → -1.0923
+    [15/16] gamma=0.838  theta=6.02e-10  bins_preset=fine  → -1.1883
+    [16/16] gamma=0.845  theta=1.04e-06  bins_preset=medium  → -1.0709
+
+  [Stage 2] top-6 → budget=300
+    [01/6] gamma=0.995  theta=3.69e-06  bins_preset=fine  → 22.6776
+    [02/6] gamma=0.965  theta=6.17e-07  bins_preset=coarse  → 18.0969
+    [03/6] gamma=0.952  theta=1.34e-08  bins_preset=coarse  → 11.4719
+    [04/6] gamma=0.831  theta=1.25e-06  bins_preset=coarse  → 1.9421
+    [05/6] gamma=0.964  theta=4.58e-08  bins_preset=fine  → 1.8158
+    [06/6] gamma=0.979  theta=4.68e-06  bins_preset=finest  → 0.7558
+
+  [Stage 3] local refinement  champion: gamma=0.995  theta=3.69e-06  bins_preset=fine
+    [01/6] gamma=0.975  theta=3.69e-07  bins_preset=fine  → 3.6778
+    [02/6] gamma=0.975  theta=3.69e-06  bins_preset=fine  → 3.4081
+    [03/6] gamma=0.975  theta=3.69e-05  bins_preset=fine  → 3.3987
+    [04/6] gamma=0.995  theta=3.69e-07  bins_preset=fine  → 26.2448
+    [05/6] gamma=0.995  theta=3.69e-06  bins_preset=fine  → 27.0927
+    [06/6] gamma=0.995  theta=3.69e-05  bins_preset=fine  → 27.3253
+    [07/6] gamma=1  theta=3.69e-07  bins_preset=fine  → 1351.7118
+    [08/6] gamma=1  theta=3.69e-06  bins_preset=fine  → 1108.8451
+    [09/6] gamma=1  theta=3.69e-05  bins_preset=fine  → 1270.8831
+
+  ✓ Winner: gamma=1  theta=3.69e-07  bins_preset=fine  score=1351.7118
+
+Searching hyperparameters for CartPole - SARSA...
+
+  [Stage 1] SARSA/CartPole  N=24  pilot=300 eps
+    [01/24] alpha_init=0.353  epsilon_min=0.01  epsilon_decay=11959  gamma=0.969  bins_preset=finest  → 37.7167
+    [02/24] alpha_init=0.0154  epsilon_min=0.01  epsilon_decay=18922  gamma=0.978  bins_preset=finest  → 28.2333
+    [03/24] alpha_init=0.018  epsilon_min=0.01  epsilon_decay=13508  gamma=0.992  bins_preset=fine  → 84.5667
+    [04/24] alpha_init=0.194  epsilon_min=0.01  epsilon_decay=14544  gamma=0.922  bins_preset=fine  → 50.2667
+    [05/24] alpha_init=0.129  epsilon_min=0.01  epsilon_decay=21740  gamma=0.963  bins_preset=finest  → 26.7167
+    [06/24] alpha_init=0.328  epsilon_min=0.01  epsilon_decay=3562  gamma=0.988  bins_preset=finest  → 98.7667
+    [07/24] alpha_init=0.36  epsilon_min=0.01  epsilon_decay=10369  gamma=0.904  bins_preset=fine  → 126.1500
+    [08/24] alpha_init=0.0204  epsilon_min=0.01  epsilon_decay=23218  gamma=0.996  bins_preset=finest  → 26.9667
+    [09/24] alpha_init=0.0448  epsilon_min=0.01  epsilon_decay=3755  gamma=0.919  bins_preset=fine  → 127.2667
+    [10/24] alpha_init=0.0182  epsilon_min=0.01  epsilon_decay=9594  gamma=0.966  bins_preset=medium  → 141.4333
+    [11/24] alpha_init=0.0749  epsilon_min=0.01  epsilon_decay=16484  gamma=0.931  bins_preset=finest  → 28.7500
+    [12/24] alpha_init=0.462  epsilon_min=0.01  epsilon_decay=21358  gamma=0.929  bins_preset=fine  → 32.0833
+    [13/24] alpha_init=0.232  epsilon_min=0.01  epsilon_decay=21152  gamma=0.901  bins_preset=medium  → 34.8667
+    [14/24] alpha_init=0.375  epsilon_min=0.01  epsilon_decay=12846  gamma=0.977  bins_preset=finest  → 28.4667
+    [15/24] alpha_init=0.0828  epsilon_min=0.01  epsilon_decay=2857  gamma=0.911  bins_preset=medium  → 119.4833
+    [16/24] alpha_init=0.217  epsilon_min=0.01  epsilon_decay=21666  gamma=0.976  bins_preset=fine  → 32.0833
+    [17/24] alpha_init=0.186  epsilon_min=0.01  epsilon_decay=4083  gamma=0.93  bins_preset=fine  → 131.4000
+    [18/24] alpha_init=0.0115  epsilon_min=0.01  epsilon_decay=24602  gamma=0.94  bins_preset=medium  → 29.4000
+    [19/24] alpha_init=0.509  epsilon_min=0.01  epsilon_decay=20898  gamma=0.928  bins_preset=medium  → 30.9833
+    [20/24] alpha_init=0.0387  epsilon_min=0.01  epsilon_decay=4904  gamma=0.978  bins_preset=fine  → 130.2500
+    [21/24] alpha_init=0.213  epsilon_min=0.01  epsilon_decay=11613  gamma=0.917  bins_preset=finest  → 41.6833
+    [22/24] alpha_init=0.0111  epsilon_min=0.01  epsilon_decay=19745  gamma=0.946  bins_preset=finest  → 28.6167
+    [23/24] alpha_init=0.021  epsilon_min=0.01  epsilon_decay=23575  gamma=0.969  bins_preset=medium  → 29.1833
+    [24/24] alpha_init=0.078  epsilon_min=0.01  epsilon_decay=7491  gamma=0.962  bins_preset=medium  → 132.1667
+
+  [Stage 2] top-8 → budget=700
+    [01/8] alpha_init=0.0182  epsilon_min=0.01  epsilon_decay=9594  gamma=0.966  bins_preset=medium  → 160.3500
+    [02/8] alpha_init=0.078  epsilon_min=0.01  epsilon_decay=7491  gamma=0.962  bins_preset=medium  → 141.2429
+    [03/8] alpha_init=0.186  epsilon_min=0.01  epsilon_decay=4083  gamma=0.93  bins_preset=fine  → 139.6143
+    [04/8] alpha_init=0.0387  epsilon_min=0.01  epsilon_decay=4904  gamma=0.978  bins_preset=fine  → 148.1857
+    [05/8] alpha_init=0.0448  epsilon_min=0.01  epsilon_decay=3755  gamma=0.919  bins_preset=fine  → 148.2429
+    [06/8] alpha_init=0.36  epsilon_min=0.01  epsilon_decay=10369  gamma=0.904  bins_preset=fine  → 151.1214
+    [07/8] alpha_init=0.0828  epsilon_min=0.01  epsilon_decay=2857  gamma=0.911  bins_preset=medium  → 127.9929
+    [08/8] alpha_init=0.328  epsilon_min=0.01  epsilon_decay=3562  gamma=0.988  bins_preset=finest  → 92.7571
+
+  [Stage 3] local refinement  champion: alpha_init=0.0182  epsilon_min=0.01  epsilon_decay=9594  gamma=0.966  bins_preset=medium
+    [01/8] alpha_init=0.0091  epsilon_min=0.01  epsilon_decay=7195  gamma=0.966  bins_preset=medium  → 157.0643
+    [02/8] alpha_init=0.0091  epsilon_min=0.01  epsilon_decay=9594  gamma=0.966  bins_preset=medium  → 160.3500
+    [03/8] alpha_init=0.0091  epsilon_min=0.01  epsilon_decay=11992  gamma=0.966  bins_preset=medium  → 152.7714
+    [04/8] alpha_init=0.0182  epsilon_min=0.01  epsilon_decay=7195  gamma=0.966  bins_preset=medium  → 157.0643
+    [05/8] alpha_init=0.0182  epsilon_min=0.01  epsilon_decay=9594  gamma=0.966  bins_preset=medium  → 160.3500
+    [06/8] alpha_init=0.0182  epsilon_min=0.01  epsilon_decay=11992  gamma=0.966  bins_preset=medium  → 152.7714
+    [07/8] alpha_init=0.0364  epsilon_min=0.01  epsilon_decay=7195  gamma=0.966  bins_preset=medium  → 157.0643
+    [08/8] alpha_init=0.0364  epsilon_min=0.01  epsilon_decay=9594  gamma=0.966  bins_preset=medium  → 160.3500
+    [09/8] alpha_init=0.0364  epsilon_min=0.01  epsilon_decay=11992  gamma=0.966  bins_preset=medium  → 152.7714
+
+  ✓ Winner: alpha_init=0.0091  epsilon_min=0.01  epsilon_decay=9594  gamma=0.966  bins_preset=medium  score=160.3500
+
+Searching hyperparameters for CartPole - Q-Learning...
+
+  [Stage 1] Q-Learning/CartPole  N=24  pilot=300 eps
+    [01/24] alpha_init=0.353  epsilon_min=0.01  epsilon_decay=11959  gamma=0.969  double=False  → 130.2000
+    [02/24] alpha_init=0.0154  epsilon_min=0.01  epsilon_decay=18922  gamma=0.978  double=False  → 32.6500
+    [03/24] alpha_init=0.018  epsilon_min=0.01  epsilon_decay=13508  gamma=0.992  double=False  → 170.5333
+    [04/24] alpha_init=0.194  epsilon_min=0.01  epsilon_decay=14544  gamma=0.922  double=False  → 132.0500
+    [05/24] alpha_init=0.129  epsilon_min=0.01  epsilon_decay=21740  gamma=0.963  double=False  → 32.8667
+    [06/24] alpha_init=0.328  epsilon_min=0.01  epsilon_decay=3562  gamma=0.988  double=False  → 114.0000
+    [07/24] alpha_init=0.36  epsilon_min=0.01  epsilon_decay=10369  gamma=0.904  double=False  → 103.5000
+    [08/24] alpha_init=0.0204  epsilon_min=0.01  epsilon_decay=23218  gamma=0.996  double=False  → 32.4667
+    [09/24] alpha_init=0.0448  epsilon_min=0.01  epsilon_decay=3755  gamma=0.919  double=False  → 67.8500
+    [10/24] alpha_init=0.0182  epsilon_min=0.01  epsilon_decay=9594  gamma=0.966  double=False  → 145.1833
+    [11/24] alpha_init=0.0749  epsilon_min=0.01  epsilon_decay=16484  gamma=0.931  double=False  → 36.7500
+    [12/24] alpha_init=0.462  epsilon_min=0.01  epsilon_decay=21358  gamma=0.929  double=False  → 37.4500
+    [13/24] alpha_init=0.232  epsilon_min=0.01  epsilon_decay=21152  gamma=0.901  double=False  → 33.1833
+    [14/24] alpha_init=0.375  epsilon_min=0.01  epsilon_decay=12846  gamma=0.977  double=False  → 63.8000
+    [15/24] alpha_init=0.0828  epsilon_min=0.01  epsilon_decay=2857  gamma=0.911  double=False  → 138.4000
+    [16/24] alpha_init=0.217  epsilon_min=0.01  epsilon_decay=21666  gamma=0.976  double=False  → 41.3333
+    [17/24] alpha_init=0.186  epsilon_min=0.01  epsilon_decay=4083  gamma=0.93  double=False  → 68.5667
+    [18/24] alpha_init=0.0115  epsilon_min=0.01  epsilon_decay=24602  gamma=0.94  double=False  → 35.1167
+    [19/24] alpha_init=0.509  epsilon_min=0.01  epsilon_decay=20898  gamma=0.928  double=False  → 45.7667
+    [20/24] alpha_init=0.0387  epsilon_min=0.01  epsilon_decay=4904  gamma=0.978  double=False  → 140.7667
+    [21/24] alpha_init=0.213  epsilon_min=0.01  epsilon_decay=11613  gamma=0.917  double=False  → 97.8000
+    [22/24] alpha_init=0.0111  epsilon_min=0.01  epsilon_decay=19745  gamma=0.946  double=False  → 30.8667
+    [23/24] alpha_init=0.021  epsilon_min=0.01  epsilon_decay=23575  gamma=0.969  double=False  → 43.5000
+    [24/24] alpha_init=0.078  epsilon_min=0.01  epsilon_decay=7491  gamma=0.962  double=False  → 182.5667
+
+  [Stage 2] top-8 → budget=700
+    [01/8] alpha_init=0.078  epsilon_min=0.01  epsilon_decay=7491  gamma=0.962  double=False  → 142.9857
+    [02/8] alpha_init=0.018  epsilon_min=0.01  epsilon_decay=13508  gamma=0.992  double=False  → 141.9214
+    [03/8] alpha_init=0.0182  epsilon_min=0.01  epsilon_decay=9594  gamma=0.966  double=False  → 150.4000
+    [04/8] alpha_init=0.0387  epsilon_min=0.01  epsilon_decay=4904  gamma=0.978  double=False  → 127.3714
+    [05/8] alpha_init=0.0828  epsilon_min=0.01  epsilon_decay=2857  gamma=0.911  double=False  → 136.7429
+    [06/8] alpha_init=0.194  epsilon_min=0.01  epsilon_decay=14544  gamma=0.922  double=False  → 157.0643
+    [07/8] alpha_init=0.353  epsilon_min=0.01  epsilon_decay=11959  gamma=0.969  double=False  → 130.5857
+    [08/8] alpha_init=0.328  epsilon_min=0.01  epsilon_decay=3562  gamma=0.988  double=False  → 112.4071
+
+  [Stage 3] local refinement  champion: alpha_init=0.194  epsilon_min=0.01  epsilon_decay=14544  gamma=0.922  double=False
+    [01/8] alpha_init=0.097  epsilon_min=0.01  epsilon_decay=10908  gamma=0.922  double=False  → 136.2214
+    [02/8] alpha_init=0.097  epsilon_min=0.01  epsilon_decay=14544  gamma=0.922  double=False  → 157.0643
+    [03/8] alpha_init=0.097  epsilon_min=0.01  epsilon_decay=18180  gamma=0.922  double=False  → 191.1214
+    [04/8] alpha_init=0.194  epsilon_min=0.01  epsilon_decay=10908  gamma=0.922  double=False  → 136.2214
+    [05/8] alpha_init=0.194  epsilon_min=0.01  epsilon_decay=14544  gamma=0.922  double=False  → 157.0643
+    [06/8] alpha_init=0.194  epsilon_min=0.01  epsilon_decay=18180  gamma=0.922  double=False  → 191.1214
+    [07/8] alpha_init=0.388  epsilon_min=0.01  epsilon_decay=10908  gamma=0.922  double=False  → 136.2214
+    [08/8] alpha_init=0.388  epsilon_min=0.01  epsilon_decay=14544  gamma=0.922  double=False  → 157.0643
+    [09/8] alpha_init=0.388  epsilon_min=0.01  epsilon_decay=18180  gamma=0.922  double=False  → 191.1214
+
+  ✓ Winner: alpha_init=0.097  epsilon_min=0.01  epsilon_decay=18180  gamma=0.922  double=False  score=191.1214
+
+============================================================
+VI/PI Blackjack Evaluation...
+============================================================
+
+────────────────────────────────────────
+  Value Iteration on Blackjack-v1
+────────────────────────────────────────
+  Iterations    : 9999
+  Wall-clock    : 0.0389s
+  Mean |V|      : 0.3147
+  Max |V|       : 1.0000
+  Final ΔV      : 0.00e+00
+
+────────────────────────────────────────
+  Policy Iteration on Blackjack-v1
+────────────────────────────────────────
+  Iterations    : 9999
+  Wall-clock    : 0.0655s
+  Mean |V|      : 0.3147
+  Max |V|       : 1.0000
+  Final ΔV      : 0.00e+00
+
+============================================================
+VI/PI CartPole Evaluation...
+============================================================
+  Building CartPole model: fine bins (3, 3, 8, 12) → 864 states ...
+  Building CartPole model: fine bins (3, 3, 8, 12) → 864 states ...
+
+────────────────────────────────────────
+  Value Iteration on CartPole-v1[fine]
+────────────────────────────────────────
+  Iterations    : 9999
+  Wall-clock    : 52.0577s
+  Mean |V|      : 1858.3695
+  Max |V|       : 6321.4980
+  Final ΔV      : 3.69e-01
+
+────────────────────────────────────────
+  Policy Iteration on CartPole-v1[fine]
+────────────────────────────────────────
+  Iterations    : 9999
+  Wall-clock    : 365.3637s
+  Mean |V|      : 2707.3088
+  Max |V|       : 9997.1367
+  Final ΔV      : 0.00e+00
+
+============================================================
+SARSA vs Q-Learning Blackjack Evaluation...
+============================================================
+  SARSA Blackjack seed=42 ... done (3.2s)
+  SARSA Blackjack seed=123 ... done (3.1s)
+  SARSA Blackjack seed=7 ... done (3.2s)
+  SARSA Blackjack seed=2024 ... done (3.1s)
+  SARSA Blackjack seed=999 ... done (3.2s)
+  Q-Learning Blackjack seed=42 ... done (3.9s)
+  Q-Learning Blackjack seed=123 ... done (3.4s)
+  Q-Learning Blackjack seed=7 ... done (3.3s)
+  Q-Learning Blackjack seed=2024 ... done (3.2s)
+  Q-Learning Blackjack seed=999 ... done (3.2s)
+
+───────────────────────────────────────────────────────
+  SARSA on Blackjack-v1  (5 seeds)
+───────────────────────────────────────────────────────
+  Seeds          : [42, 123, 7, 2024, 999]
+  Final Return   : -0.038 ± 0.021
+  Total wall-clock: 15.8s
+
+───────────────────────────────────────────────────────
+  Q-Learning on Blackjack-v1  (5 seeds)
+───────────────────────────────────────────────────────
+  Seeds          : [42, 123, 7, 2024, 999]
+  Final Return   : -0.055 ± 0.053
+  Total wall-clock: 16.9s
+
+  Running: Fast decay (5k steps)
+  Q-Learning Blackjack seed=42 ... done (3.2s)
+  Q-Learning Blackjack seed=123 ... done (3.2s)
+  Final return: -0.051 ± 0.009
+
+  Running: Medium decay (10k steps)
+  Q-Learning Blackjack seed=42 ... done (3.2s)
+  Q-Learning Blackjack seed=123 ... done (3.2s)
+  Final return: -0.083 ± 0.021
+
+  Running: Slow decay (20k steps)
+  Q-Learning Blackjack seed=42 ... done (3.2s)
+  Q-Learning Blackjack seed=123 ... done (3.2s)
+  Final return: -0.084 ± 0.008
+============================================================
+SARSA vs Q-Learning CartPole Evaluation...
+============================================================
+  SARSA CartPole seed=42 ... done (131.3s)
+  SARSA CartPole seed=123 ... done (116.0s)
+  SARSA CartPole seed=7 ... done (188.2s)
+  SARSA CartPole seed=2024 ... done (149.1s)
+  SARSA CartPole seed=999 ... done (66.3s)
+  Q-Learning CartPole seed=42 ... done (151.3s)
+  Q-Learning CartPole seed=123 ... done (143.8s)
+  Q-Learning CartPole seed=7 ... done (140.0s)
+  Q-Learning CartPole seed=2024 ... done (372.2s)
+  Q-Learning CartPole seed=999 ... done (200.6s)
+
+───────────────────────────────────────────────────────
+  SARSA on CartPole-v1[(3, 3, 6, 12)]  (5 seeds)
+───────────────────────────────────────────────────────
+  Seeds          : [42, 123, 7, 2024, 999]
+  Final Return   : 135.286 ± 9.696
+  Total wall-clock: 650.9s
+
+───────────────────────────────────────────────────────
+  Q-Learning on CartPole-v1[(3, 3, 8, 12)]  (5 seeds)
+───────────────────────────────────────────────────────
+  Seeds          : [42, 123, 7, 2024, 999]
+  Final Return   : 112.389 ± 10.409
+  Total wall-clock: 1007.9s
+
+  Preset='coarse' bins=(1, 1, 6, 12) → 72 states
+Discretization: bins=(1, 1, 6, 12)  n_states=72
+  cart_pos: [-2.4, 2.4]
+  cart_vel: [-3.0, 3.0]
+  pole_angle: [-0.2, -0.1333, -0.0667, 0.0, 0.0667, 0.1333, 0.2]
+  pole_ang_vel: [-3.5, -2.9167, -2.3333, -1.75, -1.1667, -0.5833, 0.0, 0.5833, 1.1667, 1.75, 2.3333, 2.9167, 3.5]
+  Q-Learning CartPole seed=42 ... done (51.6s)
+  Q-Learning CartPole seed=123 ... done (131.6s)
+  Q-Learning CartPole seed=7 ... done (73.2s)
+  Q-Learning CartPole seed=2024 ... done (51.4s)
+  Q-Learning CartPole seed=999 ... done (52.5s)
+    Final return: 219.68 ± 75.95  wall=360.2s
+
+  Preset='medium' bins=(3, 3, 6, 12) → 648 states
+Discretization: bins=(3, 3, 6, 12)  n_states=648
+  cart_pos: [-2.4, -0.8, 0.8, 2.4]
+  cart_vel: [-3.0, -1.0, 1.0, 3.0]
+  pole_angle: [-0.2, -0.1333, -0.0667, 0.0, 0.0667, 0.1333, 0.2]
+  pole_ang_vel: [-3.5, -2.9167, -2.3333, -1.75, -1.1667, -0.5833, 0.0, 0.5833, 1.1667, 1.75, 2.3333, 2.9167, 3.5]
+  Q-Learning CartPole seed=42 ... done (71.2s)
+  Q-Learning CartPole seed=123 ... done (75.1s)
+  Q-Learning CartPole seed=7 ... done (65.0s)
+  Q-Learning CartPole seed=2024 ... done (48.8s)
+  Q-Learning CartPole seed=999 ... done (86.8s)
+    Final return: 244.93 ± 38.16  wall=346.9s
+
+  Preset='fine' bins=(3, 3, 8, 12) → 864 states
+Discretization: bins=(3, 3, 8, 12)  n_states=864
+  cart_pos: [-2.4, -0.8, 0.8, 2.4]
+  cart_vel: [-3.0, -1.0, 1.0, 3.0]
+  pole_angle: [-0.2, -0.15, -0.1, -0.05, 0.0, 0.05, 0.1, 0.15, 0.2]
+  pole_ang_vel: [-3.5, -2.9167, -2.3333, -1.75, -1.1667, -0.5833, 0.0, 0.5833, 1.1667, 1.75, 2.3333, 2.9167, 3.5]
+  Q-Learning CartPole seed=42 ... done (87.9s)
+  Q-Learning CartPole seed=123 ... done (60.6s)
+  Q-Learning CartPole seed=7 ... done (71.6s)
+  Q-Learning CartPole seed=2024 ... done (55.5s)
+  Q-Learning CartPole seed=999 ... done (60.6s)
+    Final return: 200.04 ± 54.88  wall=336.2s
+
+  Preset='finest' bins=(5, 7, 12, 12) → 5040 states
+Discretization: bins=(5, 7, 12, 12)  n_states=5040
+  cart_pos: [-2.4, -1.44, -0.48, 0.48, 1.44, 2.4]
+  cart_vel: [-3.0, -2.1429, -1.2857, -0.4286, 0.4286, 1.2857, 2.1429, 3.0]
+  pole_angle: [-0.2, -0.1667, -0.1333, -0.1, -0.0667, -0.0333, 0.0, 0.0333, 0.0667, 0.1, 0.1333, 0.1667, 0.2]
+  pole_ang_vel: [-3.5, -2.9167, -2.3333, -1.75, -1.1667, -0.5833, 0.0, 0.5833, 1.1667, 1.75, 2.3333, 2.9167, 3.5]
+  Q-Learning CartPole seed=42 ... done (85.0s)
+  Q-Learning CartPole seed=123 ... done (70.9s)
+  Q-Learning CartPole seed=7 ... done (79.3s)
+  Q-Learning CartPole seed=2024 ... done (53.1s)
+  Q-Learning CartPole seed=999 ... done (63.5s)
+    Final return: 239.66 ± 46.77  wall=351.9s
+
+  Preset     Bins                   States     Return      Std   Time(s)
+  ----------------------------------------------------------------------
+  coarse     (1, 1, 6, 12)              72     219.68    75.95     360.2
+  medium     (3, 3, 6, 12)             648     244.93    38.16     346.9
+  fine       (3, 3, 8, 12)             864     200.04    54.88     336.2
+  finest     (5, 7, 12, 12)          5,040     239.66    46.77     351.9

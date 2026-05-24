@@ -1,0 +1,36 @@
+DEVICE: 'cuda'
+SEEDS: [42, 123, 7, 2024, 999]
+CARTPOLE_CLAMPS:
+  - [-2.4, 2.4]
+  - [-3.0, 3.0]
+  - [-0.2, 0.2]
+  - [-3.5, 3.5]
+DYNAMIC_PROGRAMMING:
+  gamma: 0.99
+  theta: 1e-8
+CARTPOLE_BINS:
+  coarse: [1, 1, 6, 12]
+  medium: [3, 3, 6, 12]
+  fine: [3, 3, 8, 12]
+  finest: [5, 7, 12, 12]
+SARSA_HYPERPARAMS:
+  alpha_init: 0.5
+  alpha_min: 0.1
+  alpha_decay: 'linear'
+  epsilon_init: 1.0
+  epsilon_min: 0.01
+  epsilon_decay: 10000
+  gamma: 0.99
+  n_episodes: 50000
+  max_steps: 500
+QLEARNING_HYPERPARAMS:
+  alpha_init: 0.5
+  alpha_min: 0.1
+  alpha_decay: 'linear'
+  epsilon_init: 1.0
+  epsilon_min: 0.01
+  epsilon_decay: 10000
+  gamma: 0.99
+  n_episodes: 50000
+  max_steps: 500
+  double: False
